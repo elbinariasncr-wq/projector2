@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Block Blast Helper</string>
+    <string name="btn_start">Mulai</string>
+    <string name="btn_stop">Stop</string>
+    <string name="status_idle">Siap. Tekan Mulai.</string>
+    <string name="status_need_overlay">Beri izin tampil di atas aplikasi lain, lalu tekan Mulai lagi.</string>
+    <string name="status_waiting">Menunggu Block Blast...</string>
+    <string name="status_denied">Izin screen capture ditolak.</string>
+    <string name="status_stopped">Dihentikan.</string>
+    <string name="status_last_calib">Kalibrasi terakhir: %1$s %2$dx%3$d</string>
+</resources>
