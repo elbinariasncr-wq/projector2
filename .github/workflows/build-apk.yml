@@ -55,9 +55,14 @@ jobs:
       - name: Commit APK to repository
         run: |
           set -euo pipefail
+          trap 'echo "::error::Commit APK gagal di baris ${LINENO}: ${BASH_COMMAND}"' ERR
           cd "$GITHUB_WORKSPACE"
-          APK="$(ls app/build/outputs/apk/debug/*.apk | head -n1)"
-          echo "Built: $APK ($(wc -c < "$APK") bytes)"
+          APK="$(ls -1 app/build/outputs/apk/debug/*.apk 2>/dev/null | head -n1 || true)"
+          if [ -z "$APK" ] || [ ! -f "$APK" ]; then
+            echo "::error::APK tidak ditemukan di app/build/outputs/apk/debug/"
+            exit 1
+          fi
+          echo "Built: $APK ($(stat -c %s "$APK") bytes)"
           cp "$APK" blockblast-helper-debug.apk
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -67,4 +72,13 @@ jobs:
             exit 0
           fi
           git commit -m "Build APK debug [skip ci]"
-          git push
+          for i in 1 2 3; do
+            if git push; then
+              echo "Push OK"
+              exit 0
+            fi
+            echo "Push attempt $i failed, retrying in 10s..."
+            sleep 10
+          done
+          echo "::error::git push gagal setelah 3 percobaan"
+          exit 1
