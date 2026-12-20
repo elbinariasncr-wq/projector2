@@ -72,13 +72,16 @@ jobs:
             exit 0
           fi
           git commit -m "Build APK debug [skip ci]"
+          echo "::notice::HEAD=$(git rev-parse HEAD) upstream=$(git rev-parse --abbrev-ref --symbolic-full-name @{u} 2>&1 || echo none) status=$(git status --porcelain=v1 | head -c 200)"
           for i in 1 2 3; do
-            if git push; then
+            if push_out="$(git push 2>&1)"; then
               echo "Push OK"
               exit 0
             fi
-            echo "Push attempt $i failed, retrying in 10s..."
+            echo "Push attempt $i failed:"
+            echo "$push_out"
+            flat="$(printf '%s' "$push_out" | tr '\n' ' ')"
+            echo "::error::push attempt $i: ${flat}"
             sleep 10
           done
-          echo "::error::git push gagal setelah 3 percobaan"
           exit 1
