@@ -1,0 +1,70 @@
+name: Build APK
+
+on:
+  push:
+    branches:
+      - arena/4faa95be-projector2
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.5
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.5"
+
+      - name: Ensure Android SDK 34
+        run: |
+          set -euo pipefail
+          echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
+          if [ ! -d "${ANDROID_HOME}/platforms/android-34" ]; then
+            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" >/dev/null
+          fi
+          if [ ! -d "${ANDROID_HOME}/build-tools/34.0.0" ]; then
+            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "build-tools;34.0.0" >/dev/null
+          fi
+
+      - name: Build debug APK
+        run: gradle assembleDebug --stacktrace
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: blockblast-helper-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Commit APK to repository
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          APK="$(ls app/build/outputs/apk/debug/*.apk | head -n1)"
+          echo "Built: $APK ($(wc -c < "$APK") bytes)"
+          cp "$APK" blockblast-helper-debug.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add blockblast-helper-debug.apk
+          if git diff --cached --quiet; then
+            echo "APK unchanged, nothing to commit."
+            exit 0
+          fi
+          git commit -m "Build APK debug [skip ci]"
+          git push

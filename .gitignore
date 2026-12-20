@@ -1,0 +1,12 @@
+# Gradle / Android build
+.gradle/
+build/
+local.properties
+
+# IDE
+.idea/
+*.iml
+captures/
+
+# OS
+.DS_Store
