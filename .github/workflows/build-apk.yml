@@ -52,10 +52,12 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
-      - name: Commit APK to repository
+      - name: Publish APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          trap 'echo "::error::Commit APK gagal di baris ${LINENO}: ${BASH_COMMAND}"' ERR
+          trap 'echo "::error::Publish release gagal di baris ${LINENO}: ${BASH_COMMAND}"' ERR
           cd "$GITHUB_WORKSPACE"
           APK="$(ls -1 app/build/outputs/apk/debug/*.apk 2>/dev/null | head -n1 || true)"
           if [ -z "$APK" ] || [ ! -f "$APK" ]; then
@@ -64,24 +66,13 @@ jobs:
           fi
           echo "Built: $APK ($(stat -c %s "$APK") bytes)"
           cp "$APK" blockblast-helper-debug.apk
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add blockblast-helper-debug.apk
-          if git diff --cached --quiet; then
-            echo "APK unchanged, nothing to commit."
-            exit 0
+          TAG="v1.0-debug"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" blockblast-helper-debug.apk --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" blockblast-helper-debug.apk \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Block Blast Helper v1.0 (debug APK)" \
+              --notes "APK debug dibangun otomatis oleh GitHub Actions dari source di branch ini."
           fi
-          git commit -m "Build APK debug [skip ci]"
-          echo "::notice::HEAD=$(git rev-parse HEAD) upstream=$(git rev-parse --abbrev-ref --symbolic-full-name @{u} 2>&1 || echo none) status=$(git status --porcelain=v1 | head -c 200)"
-          for i in 1 2 3; do
-            if push_out="$(git push 2>&1)"; then
-              echo "Push OK"
-              exit 0
-            fi
-            echo "Push attempt $i failed:"
-            echo "$push_out"
-            flat="$(printf '%s' "$push_out" | tr '\n' ' ')"
-            echo "::error::push attempt $i: ${flat}"
-            sleep 10
-          done
-          exit 1
+          echo "::notice::Release $TAG berhasil dipublikasikan"
